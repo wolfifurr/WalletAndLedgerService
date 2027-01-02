@@ -12,10 +12,10 @@ INSERT INTO transactions (a_from,a_to,transaction_type,amount,currency,t_status,
     VALUES (
         :acc1_id,
         :acc2_id,
-        'transfer',
+        'TRANSFER',
         100.00,
         'USD',
-        'transferred',
+        'TRANSFERRED',
         now() + INTERVAL '2 hour'
     ) RETURNING transaction_id AS tr1_id \gset
 
@@ -23,10 +23,10 @@ INSERT INTO transactions (a_from,a_to,transaction_type,amount,currency,t_status,
     VALUES (
         NULL,
         :acc1_id,
-        'deposit',
+        'DEPOSIT',
         100.00,
         'USD',
-        'transferred',
+        'TRANSFERRED',
         now() + INTERVAL '3 hour'
     ) RETURNING transaction_id AS tr2_id \gset
 
@@ -34,51 +34,47 @@ INSERT INTO transactions (a_from,a_to,transaction_type,amount,currency,t_status,
     VALUES (
         :acc1_id,
         NULL,
-        'withdrawal',
+        'WITHDRAWAL',
         100.00,
         'USD',
-        'transferred',
+        'TRANSFERRED',
         now() + INTERVAL '4 hour'
     ) RETURNING transaction_id AS tr3_id \gset
 
 SELECT * FROM transactions;
 
 -- ledger entries for transactions
-INSERT INTO ledger_entries (transaction_id,account_id,receiver_id,amount,debit,created_at)
+INSERT INTO ledger_entries (transaction_id,account_id,amount,direction,created_at)
     VALUES (
         :tr1_id,
         :acc1_id,
-        :acc2_id,
         100.00,
-        true,
+        'OUT',
         now() + INTERVAL '2 hour'
     ),
     (
         :tr1_id,
         :acc2_id,
-        :acc1_id,
         100.00,
-        false,
+        'IN',
         now() + INTERVAL '2 hour'
     ) RETURNING *;
 
-INSERT INTO ledger_entries (transaction_id,account_id,receiver_id,amount,debit,created_at)
+INSERT INTO ledger_entries (transaction_id,account_id,amount,direction,created_at)
     VALUES (
         :tr2_id,
         :acc1_id,
-        NULL,
         100.00,
-        true,
+        'IN',
         now() + INTERVAL '3 hour'
     ) RETURNING *;
 
-INSERT INTO ledger_entries (transaction_id,account_id,receiver_id,amount,debit,created_at)
+INSERT INTO ledger_entries (transaction_id,account_id,amount,direction,created_at)
     VALUES (
         :tr3_id,
         :acc1_id,
-        NULL,
         100.00,
-        false,
+        'OUT',
         now() + INTERVAL '4 hour'
     ) RETURNING *;
 
@@ -87,10 +83,10 @@ INSERT INTO transactions (a_from,a_to,transaction_type,amount,currency,t_status,
     VALUES (
         :acc2_id,
         :acc2_id,
-        'transfer',
+        'TRANSFER',
         200.00,
         'USD',
-        'transferred',
+        'TRANSFERRED',
         now()
     ) RETURNING *;
 ROLLBACK TO SAVEPOINT neg_self_transfer;
@@ -100,10 +96,10 @@ INSERT INTO transactions (a_from,a_to,transaction_type,amount,currency,t_status,
     VALUES (
         NULL,
         :acc2_id,
-        'transfer',
+        'TRANSFER',
         200.00,
         'USD',
-        'transferred',
+        'TRANSFERRED',
         now()
     ) RETURNING *;
 ROLLBACK TO SAVEPOINT neg_null_sender;
@@ -113,10 +109,10 @@ INSERT INTO transactions (a_from,a_to,transaction_type,amount,currency,t_status,
     VALUES (
         :acc1_id,
         :acc2_id,
-        'transfer',
+        'TRANSFER',
         -1.00,
         'USD',
-        'transferred',
+        'TRANSFERRED',
         now()
     ) RETURNING *;
 ROLLBACK TO SAVEPOINT neg_transfer;
@@ -126,12 +122,31 @@ INSERT INTO transactions (a_from,a_to,transaction_type,amount,currency,t_status,
     VALUES (
         :acc1_id,
         :acc2_id,
-        'hacked',
+        'HACKED',
         100.00,
         'USD',
-        'transferred',
+        'TRANSFERRED',
         now()
     ) RETURNING *;
 ROLLBACK TO SAVEPOINT neg_invalid_state;
+
+SAVEPOINT neg_balance;
+INSERT INTO accounts (owner_id,currency,balance,account_status,creation_date) VALUES 
+    (3,'USD',-1,'ACTIVE',now()) RETURNING id AS acc1_id \gset
+ROLLBACK TO SAVEPOINT neg_balance;
+
+SAVEPOINT neg_balance;
+INSERT INTO transactions (a_from,a_to,transaction_type,amount,currency,t_status,creation_date)
+    VALUES (
+        :acc1_id,
+        :acc2_id,
+        'TRANSFER',
+        100.00,
+        'USD',
+        'HACKED',
+        now()
+    ) RETURNING *;
+ROLLBACK TO SAVEPOINT neg_balance;
+
 \set ON_ERROR_STOP on
 ROLLBACK;
